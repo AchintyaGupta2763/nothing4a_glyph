@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Glyph Equalizer</string>
+    <string name="widget_description">Control music-reactive Glyph lighting and view six live audio bands.</string>
 </resources>
