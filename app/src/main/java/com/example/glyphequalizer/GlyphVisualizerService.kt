@@ -49,7 +49,12 @@ class GlyphVisualizerService : Service() {
     }
 
     private fun startVisualizing(sensitivity: Float) {
-        if (running) return
+        if (running) {
+            // A second START command updates sensitivity without rebuilding the audio
+            // capture session or briefly turning the Glyph hardware off.
+            bandMapper = BandMapper(sensitivity = sensitivity)
+            return
+        }
 
         if (isBatteryTooLow()) {
             Log.w(TAG, "Battery below ${LOW_BATTERY_CUTOFF_PERCENT}% - refusing to start visualizer")
