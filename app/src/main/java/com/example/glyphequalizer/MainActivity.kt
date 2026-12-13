@@ -85,8 +85,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun restartServiceWithNewSensitivity() {
-        // Restart so the active service picks up the updated band sensitivity.
-        stopVisualizerService()
+        // The service swaps its BandMapper in place when it receives another START.
         startVisualizerService()
     }
 
