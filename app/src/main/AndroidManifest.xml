@@ -3,25 +3,20 @@
     xmlns:tools="http://schemas.android.com/tools"
     package="com.example.glyphequalizer">
 
-    <!-- Required by android.media.audiofx.Visualizer even though we only read system
-         playback data, not the microphone. Explained to the user in-app. -->
+    <!-- Required by Android's Visualizer API to inspect the playback mix. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="com.nothing.ketchum.permission.ENABLE" />
-
-    <!-- Needed to run the visualizer as a foreground service while music plays. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
-    <!-- Needed only if/when the real GDK integration requires reading other apps'
-         now-playing metadata via MediaSessionManager. Requires the user to manually
-         grant Notification Access in system settings - cannot be requested via a
-         runtime permission dialog. -->
-    <uses-permission android:name="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+    <!-- Reserved for a future MediaSessionManager-based now-playing label. -->
+    <uses-permission
+        android:name="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
         tools:ignore="ProtectedPermissions" />
 
     <application
         android:allowBackup="true"
-        android:label="Glyph Equalizer"
+        android:label="@string/app_name"
         android:icon="@drawable/ic_launcher"
         android:theme="@style/Theme.GlyphEqualizer">
 
@@ -29,7 +24,9 @@
             android:name="NothingKey"
             android:value="test" />
 
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -41,6 +38,19 @@
             android:foregroundServiceType="mediaPlayback"
             android:exported="false" />
 
-    </application>
+        <receiver
+            android:name=".GlyphWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/glyph_equalizer_widget_info" />
+        </receiver>
 
+        <receiver
+            android:name=".GlyphWidgetActionReceiver"
+            android:exported="false" />
+    </application>
 </manifest>

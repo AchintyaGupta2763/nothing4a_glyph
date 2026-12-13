@@ -12,6 +12,26 @@ and don't depend on anything Nothing-specific — this part will work as-is.
 **Glyph hardware binding: wired to the official Nothing Glyph SDK.**
 `GlyphController.kt` now uses `GlyphManager`, registers `Glyph.DEVICE_25111`, opens a Glyph session, and toggles the Phone (4a) A1-A6 channel indexes from the live FFT levels. The SDK exposes channel on/off frames rather than per-channel analog brightness, so the equalizer maps brightness to active zones and pulse timing.
 
+## Minimal home-screen widget
+
+The app includes a compact 2x2 Android home-screen widget with:
+
+- Start/stop controls for the same foreground service used by the app.
+- Six live audio-band meters driven by the service FFT pipeline.
+- A status label that reflects whether the visualizer service initialized successfully.
+- Monochrome styling intended to fit the Nothing OS home screen.
+
+### Add and use the widget
+
+1. Install and open Glyph Equalizer once.
+2. Grant the requested audio permission from the app and enable Glyph access as required by the Nothing SDK.
+3. Long-press the home screen, open Widgets, and add **Glyph Equalizer**.
+4. Tap **START** to run the service; tap **STOP** to release the Glyph session and turn the Glyph channels off.
+
+The widget does not create its own audio capture session. It controls the app's existing foreground service and displays the service's six FFT levels. Meter updates are throttled to roughly three times per second to reduce home-screen host work. A widget tap opens the app when audio permission has not yet been granted.
+
+The app uses Android's global playback-mix Visualizer approach. Whether a given music app's audio is exposed to that API depends on the device firmware and audio policy, so YouTube Music playback must be verified on the target phone.
+
 ## Permissions explained
 
 - **RECORD_AUDIO**: Required by Android's `Visualizer` API even though this app never
@@ -57,10 +77,18 @@ adb shell settings put global nt_glyph_interface_debug_enable 1
 ```
 app/src/main/java/com/example/glyphequalizer/
   MainActivity.kt            - toggle + sensitivity UI
-  GlyphVisualizerService.kt  - foreground service, owns the Visualizer lifecycle
-  BandMapper.kt               - FFT -> 6-band brightness math for Phone (4a)
+  GlyphVisualizerService.kt  - foreground service and Visualizer lifecycle
+  BandMapper.kt               - FFT -> six-band brightness mapping
   GlyphController.kt          - official Nothing Glyph SDK wrapper
-app/src/main/res/layout/activity_main.xml
+  GlyphWidgetProvider.kt      - home-screen controls and live band meters
+app/src/main/res/layout/
+  activity_main.xml
+  widget_glyph_equalizer.xml
+app/src/main/res/drawable/
+  widget_glyph_background.xml
+  widget_glyph_button.xml
+app/src/main/res/xml/
+  glyph_equalizer_widget_info.xml
 app/src/main/AndroidManifest.xml
 app/build.gradle.kts
 ```
