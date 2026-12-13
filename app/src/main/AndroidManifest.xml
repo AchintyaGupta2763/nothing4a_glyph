@@ -48,5 +48,9 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/glyph_equalizer_widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".GlyphWidgetActionReceiver"
+            android:exported="false" />
     </application>
 </manifest>
