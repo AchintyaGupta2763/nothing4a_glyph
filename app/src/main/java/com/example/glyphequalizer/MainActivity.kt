@@ -29,12 +29,12 @@ class MainActivity : AppCompatActivity() {
             "Android requires it for reading system audio playback data (Visualizer API). " +
             "It does not record or store any audio."
 
-        // SeekBar 0-100 maps to sensitivity 0.2 - 3.0
-        sensitivitySeekBar.progress = 40 // corresponds to ~1.0x
+        sensitivitySeekBar.progress = 40
         sensitivitySeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 sensitivity = 0.2f + (progress / 100f) * 2.8f
                 sensitivityLabel.text = "Sensitivity: %.1fx".format(sensitivity)
+                GlyphWidgetState.setSensitivity(this@MainActivity, sensitivity)
                 if (toggle.isChecked) restartServiceWithNewSensitivity()
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
@@ -55,10 +55,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun hasRecordAudioPermission(): Boolean {
-        return ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+    private fun hasRecordAudioPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
-    }
 
     private fun requestRecordAudioPermission() {
         ActivityCompat.requestPermissions(
@@ -86,9 +85,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun restartServiceWithNewSensitivity() {
-        // Simplest approach: just re-send start with updated sensitivity; service
-        // recreates its BandMapper. Swap for a Binder+direct-call approach later if
-        // start/stop churn turns out to be too jumpy in practice.
+        // Restart so the active service picks up the updated band sensitivity.
+        stopVisualizerService()
         startVisualizerService()
     }
 
