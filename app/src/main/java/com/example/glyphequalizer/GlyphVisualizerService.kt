@@ -7,6 +7,7 @@ import android.media.audiofx.Visualizer
 import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
 
 class GlyphVisualizerService : Service() {
@@ -15,7 +16,8 @@ class GlyphVisualizerService : Service() {
         private const val TAG = "GlyphVisualizerService"
         private const val CHANNEL_ID = "glyph_visualizer_channel"
         private const val NOTIFICATION_ID = 1001
-        private const val CAPTURE_INTERVAL_MS = 33 // ~30fps, matches note in build prompt
+        private const val CAPTURE_INTERVAL_MS = 33
+        private const val WIDGET_UPDATE_INTERVAL_MS = 300L
         const val ACTION_START = "com.example.glyphequalizer.START"
         const val ACTION_STOP = "com.example.glyphequalizer.STOP"
         const val EXTRA_SENSITIVITY = "sensitivity"
@@ -26,6 +28,7 @@ class GlyphVisualizerService : Service() {
     private var bandMapper = BandMapper()
     private val glyphController: GlyphController = NothingGlyphController()
     private var running = false
+    private var lastWidgetUpdateMs = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -33,6 +36,7 @@ class GlyphVisualizerService : Service() {
         when (intent?.action) {
             ACTION_STOP -> {
                 stopVisualizing()
+                stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
             else -> {
@@ -41,7 +45,7 @@ class GlyphVisualizerService : Service() {
                 startVisualizing(sensitivity)
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun startVisualizing(sensitivity: Float) {
@@ -49,12 +53,14 @@ class GlyphVisualizerService : Service() {
 
         if (isBatteryTooLow()) {
             Log.w(TAG, "Battery below ${LOW_BATTERY_CUTOFF_PERCENT}% - refusing to start visualizer")
+            setWidgetState(false)
             stopSelf()
             return
         }
 
         if (!glyphController.connect(this)) {
             Log.e(TAG, "Could not connect to Glyph hardware - stopping service")
+            setWidgetState(false)
             stopSelf()
             return
         }
@@ -62,31 +68,46 @@ class GlyphVisualizerService : Service() {
         bandMapper = BandMapper(sensitivity = sensitivity)
 
         try {
-            // Session ID 0 = attach to the system's global output mix rather than one app,
-            // so this reacts to whatever app is currently playing audio.
+            // Session ID 0 attaches to the global playback mix, not one app.
             visualizer = Visualizer(0).apply {
-                captureSize = Visualizer.getCaptureSizeRange()[1] // max resolution available
+                captureSize = Visualizer.getCaptureSizeRange()[1]
                 setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
-                    override fun onWaveFormDataCapture(v: Visualizer?, waveform: ByteArray?, samplingRate: Int) {
-                        // Not used - we rely on FFT for band-based visualization.
-                    }
+                    override fun onWaveFormDataCapture(
+                        v: Visualizer?, waveform: ByteArray?, samplingRate: Int
+                    ) = Unit
 
-                    override fun onFftDataCapture(v: Visualizer?, fft: ByteArray?, samplingRate: Int) {
+                    override fun onFftDataCapture(
+                        v: Visualizer?, fft: ByteArray?, samplingRate: Int
+                    ) {
                         fft ?: return
                         val zoneLevels = bandMapper.mapFftToZones(fft)
                         glyphController.setAllZones(zoneLevels)
+
+                        // Widget updates are intentionally throttled; audio/Glyph updates
+                        // continue at the Visualizer capture rate.
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastWidgetUpdateMs >= WIDGET_UPDATE_INTERVAL_MS) {
+                            lastWidgetUpdateMs = now
+                            GlyphWidgetState.setLevels(this@GlyphVisualizerService, zoneLevels)
+                        }
                     }
                 }, (1000 / CAPTURE_INTERVAL_MS) * 1000, false, true)
                 enabled = true
             }
             running = true
+            setWidgetState(true)
             Log.i(TAG, "Visualizer started")
         } catch (e: Exception) {
-            // Visualizer(0) can throw if RECORD_AUDIO isn't granted or no audio session
-            // exists yet - caller should ensure permission is granted before starting.
             Log.e(TAG, "Failed to start Visualizer", e)
+            setWidgetState(false)
             stopSelf()
         }
+    }
+
+    private fun setWidgetState(enabled: Boolean) {
+        GlyphWidgetState.setEnabled(this, enabled)
+        if (!enabled) GlyphWidgetState.clearLevels(this)
+        GlyphWidgetProvider.updateAll(this)
     }
 
     private fun stopVisualizing() {
@@ -98,6 +119,7 @@ class GlyphVisualizerService : Service() {
         visualizer = null
         glyphController.turnOffAll()
         glyphController.disconnect()
+        setWidgetState(false)
         Log.i(TAG, "Visualizer stopped, Glyph released")
     }
 
@@ -117,7 +139,7 @@ class GlyphVisualizerService : Service() {
         return Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("Glyph Equalizer active")
             .setContentText("Syncing Glyph Bar to playing audio")
-            .setSmallIcon(android.R.drawable.ic_media_play) // TODO: replace with app icon
+            .setSmallIcon(android.R.drawable.ic_media_play)
             .setOngoing(true)
             .build()
     }
