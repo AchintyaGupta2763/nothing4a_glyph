@@ -80,7 +80,10 @@ app/src/main/java/com/example/glyphequalizer/
   GlyphVisualizerService.kt  - foreground service, owns the Visualizer lifecycle
   BandMapper.kt               - FFT -> 6-band brightness math for Phone (4a)
   GlyphController.kt          - official Nothing Glyph SDK wrapper
-app/src/main/res/layout/activity_main.xml\napp/src/main/java/com/example/glyphequalizer/GlyphWidgetProvider.kt - home-screen controls and six-band meters\napp/src/main/res/layout/widget_glyph_equalizer.xml\napp/src/main/res/xml/glyph_equalizer_widget_info.xml
+app/src/main/res/layout/activity_main.xml
+  app/src/main/java/com/example/glyphequalizer/GlyphWidgetProvider.kt - home-screen controls and six-band meters
+  app/src/main/res/layout/widget_glyph_equalizer.xml
+  app/src/main/res/xml/glyph_equalizer_widget_info.xml
 app/src/main/AndroidManifest.xml
 app/build.gradle.kts
 ```
