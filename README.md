@@ -77,13 +77,18 @@ adb shell settings put global nt_glyph_interface_debug_enable 1
 ```
 app/src/main/java/com/example/glyphequalizer/
   MainActivity.kt            - toggle + sensitivity UI
-  GlyphVisualizerService.kt  - foreground service, owns the Visualizer lifecycle
-  BandMapper.kt               - FFT -> 6-band brightness math for Phone (4a)
+  GlyphVisualizerService.kt  - foreground service and Visualizer lifecycle
+  BandMapper.kt               - FFT -> six-band brightness mapping
   GlyphController.kt          - official Nothing Glyph SDK wrapper
-app/src/main/res/layout/activity_main.xml
-  app/src/main/java/com/example/glyphequalizer/GlyphWidgetProvider.kt - home-screen controls and six-band meters
-  app/src/main/res/layout/widget_glyph_equalizer.xml
-  app/src/main/res/xml/glyph_equalizer_widget_info.xml
+  GlyphWidgetProvider.kt      - home-screen controls and live band meters
+app/src/main/res/layout/
+  activity_main.xml
+  widget_glyph_equalizer.xml
+app/src/main/res/drawable/
+  widget_glyph_background.xml
+  widget_glyph_button.xml
+app/src/main/res/xml/
+  glyph_equalizer_widget_info.xml
 app/src/main/AndroidManifest.xml
 app/build.gradle.kts
 ```
