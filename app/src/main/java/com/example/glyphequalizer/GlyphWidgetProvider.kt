@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -11,7 +12,7 @@ import android.content.pm.PackageManager
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 
-/** Minimal home-screen control and six-band audio meter. */
+/** Android home-screen provider for the minimal Glyph Equalizer widget. */
 class GlyphWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(
@@ -22,12 +23,77 @@ class GlyphWidgetProvider : AppWidgetProvider() {
         appWidgetIds.forEach { id -> updateWidget(context, appWidgetManager, id) }
     }
 
+    companion object {
+        private val BAND_IDS = intArrayOf(
+            R.id.widget_band_1, R.id.widget_band_2, R.id.widget_band_3,
+            R.id.widget_band_4, R.id.widget_band_5, R.id.widget_band_6
+        )
+
+        fun updateAll(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val component = ComponentName(context, GlyphWidgetProvider::class.java)
+            manager.getAppWidgetIds(component).forEach { id ->
+                updateWidget(context, manager, id)
+            }
+        }
+
+        private fun updateWidget(
+            context: Context,
+            manager: AppWidgetManager,
+            appWidgetId: Int
+        ) {
+            val views = RemoteViews(context.packageName, R.layout.widget_glyph_equalizer)
+            val enabled = GlyphWidgetState.isEnabled(context)
+            views.setTextViewText(
+                R.id.widget_status,
+                if (enabled) "GLYPH ACTIVE" else "GLYPH READY"
+            )
+            views.setTextViewText(R.id.widget_toggle, if (enabled) "STOP" else "START")
+            views.setImageViewResource(
+                R.id.widget_status_dot,
+                if (enabled) android.R.drawable.presence_online
+                else android.R.drawable.presence_invisible
+            )
+
+            val levels = GlyphWidgetState.levels(context)
+            BAND_IDS.forEachIndexed { index, viewId ->
+                views.setProgressBar(viewId, 255, levels[index], false)
+            }
+
+            val toggleIntent = Intent(context, GlyphWidgetActionReceiver::class.java).apply {
+                action = if (enabled) GlyphWidgetActionReceiver.ACTION_STOP
+                else GlyphWidgetActionReceiver.ACTION_START
+            }
+            val togglePendingIntent = PendingIntent.getBroadcast(
+                context,
+                appWidgetId,
+                toggleIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_toggle, togglePendingIntent)
+
+            val openIntent = Intent(context, GlyphWidgetActionReceiver::class.java).apply {
+                action = GlyphWidgetActionReceiver.ACTION_OPEN_APP
+            }
+            val openPendingIntent = PendingIntent.getBroadcast(
+                context,
+                appWidgetId + 10_000,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_root, openPendingIntent)
+            manager.updateAppWidget(appWidgetId, views)
+        }
+    }
+}
+
+/** Non-exported receiver so only this app's widget PendingIntents can control the service. */
+class GlyphWidgetActionReceiver : BroadcastReceiver() {
+
     override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
         when (intent.action) {
             ACTION_START -> {
-                // Runtime permission must be granted from the activity first. A widget
-                // tap opens the app instead of attempting capture without permission.
+                // Runtime permission must be granted from the activity first.
                 val hasAudioPermission = ContextCompat.checkSelfPermission(
                     context, Manifest.permission.RECORD_AUDIO
                 ) == PackageManager.PERMISSION_GRANTED
@@ -66,66 +132,6 @@ class GlyphWidgetProvider : AppWidgetProvider() {
         const val ACTION_START = "com.example.glyphequalizer.widget.START"
         const val ACTION_STOP = "com.example.glyphequalizer.widget.STOP"
         const val ACTION_OPEN_APP = "com.example.glyphequalizer.widget.OPEN"
-
-        private val BAND_IDS = intArrayOf(
-            R.id.widget_band_1, R.id.widget_band_2, R.id.widget_band_3,
-            R.id.widget_band_4, R.id.widget_band_5, R.id.widget_band_6
-        )
-
-        fun updateAll(context: Context) {
-            val manager = AppWidgetManager.getInstance(context)
-            val component = ComponentName(context, GlyphWidgetProvider::class.java)
-            manager.getAppWidgetIds(component).forEach { id ->
-                updateWidget(context, manager, id)
-            }
-        }
-
-        private fun updateWidget(
-            context: Context,
-            manager: AppWidgetManager,
-            appWidgetId: Int
-        ) {
-            val views = RemoteViews(context.packageName, R.layout.widget_glyph_equalizer)
-            val enabled = GlyphWidgetState.isEnabled(context)
-            views.setTextViewText(
-                R.id.widget_status,
-                if (enabled) "GLYPH ACTIVE" else "GLYPH READY"
-            )
-            views.setTextViewText(R.id.widget_toggle, if (enabled) "STOP" else "START")
-            views.setImageViewResource(
-                R.id.widget_status_dot,
-                if (enabled) android.R.drawable.presence_online
-                else android.R.drawable.presence_invisible
-            )
-
-            val levels = GlyphWidgetState.levels(context)
-            BAND_IDS.forEachIndexed { index, viewId ->
-                views.setProgressBar(viewId, 255, levels[index], false)
-            }
-
-            val toggleIntent = Intent(context, GlyphWidgetProvider::class.java).apply {
-                action = if (enabled) ACTION_STOP else ACTION_START
-            }
-            val togglePendingIntent = PendingIntent.getBroadcast(
-                context,
-                appWidgetId,
-                toggleIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.widget_toggle, togglePendingIntent)
-
-            val openIntent = Intent(context, GlyphWidgetProvider::class.java).apply {
-                action = ACTION_OPEN_APP
-            }
-            val openPendingIntent = PendingIntent.getBroadcast(
-                context,
-                appWidgetId + 10_000,
-                openIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.widget_root, openPendingIntent)
-            manager.updateAppWidget(appWidgetId, views)
-        }
     }
 }
 
